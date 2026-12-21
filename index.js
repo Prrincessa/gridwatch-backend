@@ -348,8 +348,42 @@ app.get('/api/admin/stats', verifyToken, requireAdmin, async (req, res) => {
     }
 });
 
-// ================= START SERVER =================
+// ================= ADMIN: MANAGE USERS =================
 
+// List all users (passwords are never sent)
+app.get('/api/admin/users', verifyToken, requireAdmin, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT id, name, email, role, city, neighborhood, created_at
+             FROM users ORDER BY created_at DESC;`
+        );
+        res.status(200).json({ users: result.rows });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Delete a user (their reports, confirmations and bookmarks are deleted too)
+app.delete('/api/admin/users/:id', verifyToken, requireAdmin, async (req, res) => {
+    if (String(req.params.id) === String(req.user.id)) {
+        return res.status(400).json({ error: 'You cannot delete your own account' });
+    }
+
+    try {
+        const target = await pool.query('SELECT role FROM users WHERE id = $1;', [req.params.id]);
+        if (target.rows.length === 0) return res.status(404).json({ error: 'User not found' });
+        if (target.rows[0].role === 'admin') {
+            return res.status(403).json({ error: 'Admin accounts cannot be deleted' });
+        }
+
+        await pool.query('DELETE FROM users WHERE id = $1;', [req.params.id]);
+        res.status(200).json({ message: 'User deleted' });
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// ================= START SERVER =================
 app.listen(PORT, () => {
     console.log(`Server is running on http://localhost:${PORT}`);
 });
