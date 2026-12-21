@@ -13,5 +13,8 @@ pool.query('SELECT NOW()', (err, res) => {
         console.log('Database connection successful!');
     }
 });
-
+// Stops the server from crashing if the database drops an idle connection
+pool.on('error', (err) => {
+    console.log('Unexpected database error:', err.message);
+});
 module.exports = pool;
